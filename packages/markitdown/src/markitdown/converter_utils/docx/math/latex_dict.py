@@ -241,7 +241,13 @@ BRK = "\\\\"
 CHR_DEFAULT = {
     "ACC_VAL": "\\hat{{{0}}}",
     "GROUP_CHR_VAL": "\\underbrace{{{0}}}",
+    "GROUP_CHR_TOP_VAL": "\\overbrace{{{0}}}",
 }
+
+# Group character that has no dedicated LaTeX command (e.g. an arrow), placed
+# above (m:pos top) or below (m:pos bot, the default) the base.
+GROUP_CHR_OVER = "\\overset{{{chr}}}{{{text}}}"
+GROUP_CHR_UNDER = "\\underset{{{chr}}}{{{text}}}"
 
 POS = {
     "top": "\\overline{{{0}}}",  # not sure
@@ -249,7 +255,8 @@ POS = {
 }
 
 POS_DEFAULT = {
-    "BAR_VAL": "\\overline{{{0}}}",
+    # ECMA-376: m:pos defaults to "bot" when it is omitted.
+    "BAR_VAL": "\\underline{{{0}}}",
 }
 
 SUB = "_{{{0}}}"

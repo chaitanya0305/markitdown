@@ -35,6 +35,8 @@ from .latex_dict import (
     BACKSLASH,
     ALN,
     FUNC_PLACE,
+    GROUP_CHR_OVER,
+    GROUP_CHR_UNDER,
 )
 
 OMML_NS = "{http://schemas.openxmlformats.org/officeDocument/2006/math}"
@@ -220,6 +222,8 @@ class oMath2Latex(Tag2Method):
         """
         c_dict = self.process_children_dict(elm)
         pr = c_dict["barPr"]
+        # ECMA-376 makes "bot" the default position of a bar, so Word writes
+        # <m:pos m:val="top"/> for an overbar and omits m:pos for an underbar.
         latex_s = get_val(pr.pos, default=POS_DEFAULT.get("BAR_VAL"), store=POS)
         return pr.text + latex_s.format(c_dict["e"])
 
@@ -301,8 +305,21 @@ class oMath2Latex(Tag2Method):
         """
         c_dict = self.process_children_dict(elm)
         pr = c_dict["groupChrPr"]
-        latex_s = get_val(pr.chr, default=CHR_DEFAULT.get("GROUP_CHR_VAL"), store=CHR)
-        return pr.text + latex_s.format(c_dict["e"])
+        text = c_dict.get("e", "")
+        top = pr.pos == "top"
+        if pr.chr is None:
+            # The default character is a brace; m:pos says which side it is on.
+            key = "GROUP_CHR_TOP_VAL" if top else "GROUP_CHR_VAL"
+            return pr.text + CHR_DEFAULT[key].format(text)
+        latex_s = get_val(pr.chr, store=CHR)
+        if latex_s is not None:
+            # Braces, brackets and parens: the template already places the glyph.
+            return pr.text + latex_s.format(text)
+        # Any other character (typically an arrow) is stacked above or below the
+        # base, on the side given by m:pos (default "bot").
+        symbol = escape_latex(BLANK.join(self._t_dict.get(c, c) for c in pr.chr))
+        template = GROUP_CHR_OVER if top else GROUP_CHR_UNDER
+        return pr.text + template.format(chr=symbol.strip(), text=text)
 
     def do_rad(self, elm):
         """

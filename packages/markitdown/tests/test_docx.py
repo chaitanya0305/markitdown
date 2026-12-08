@@ -1532,3 +1532,62 @@ def test_docx_preprocessing_rejects_unsupported_members(compression, member):
 
 if __name__ == "__main__":
     raise SystemExit(pytest.main([__file__]))
+
+
+# Math bars and group characters
+#
+# ECMA-376 makes "bot" the default m:pos of m:bar and m:groupChr, so Word writes
+# <m:pos m:val="top"/> for an overbar and nothing for an underbar. A group
+# character that is not a brace (typically an arrow) must stay that character,
+# stacked on the side m:pos names.
+
+_OMML_WRAP = (
+    '<m:oMathPara xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math">'
+    "<m:oMath>{0}</m:oMath></m:oMathPara>"
+)
+_OMML_BASE = "<m:e><m:r><m:t>x</m:t></m:r></m:e>"
+
+
+def _omml_latex(body: str) -> str:
+    return next(load_string(_OMML_WRAP.format(body))).latex
+
+
+@pytest.mark.parametrize(
+    "bar_pr, expected",
+    [
+        ("<m:ctrlPr/>", "\\underline{x}"),
+        ('<m:pos m:val="bot"/>', "\\underline{x}"),
+        ('<m:pos m:val="top"/>', "\\overline{x}"),
+    ],
+)
+def test_omml_bar_position_defaults_to_bottom(bar_pr: str, expected: str) -> None:
+    body = f"<m:bar><m:barPr>{bar_pr}</m:barPr>{_OMML_BASE}</m:bar>"
+    assert _omml_latex(body) == expected
+
+
+@pytest.mark.parametrize(
+    "group_pr, expected",
+    [
+        # Word's underbrace: every property left at its default.
+        ("<m:ctrlPr/>", "\\underbrace{x}"),
+        # Word's overbrace.
+        ('<m:chr m:val="⏞"/><m:pos m:val="top"/>', "\\overbrace{x}"),
+        # Default character, but placed on top.
+        ('<m:pos m:val="top"/>', "\\overbrace{x}"),
+        # Arrow below the text ("text over arrow").
+        ('<m:chr m:val="→"/><m:vertJc m:val="top"/>', "\\underset{\\rightarrow}{x}"),
+        # Arrow above the text.
+        (
+            '<m:chr m:val="←"/><m:pos m:val="top"/><m:vertJc m:val="bot"/>',
+            "\\overset{\\leftarrow}{x}",
+        ),
+    ],
+)
+def test_omml_group_character_keeps_symbol_and_side(
+    group_pr: str, expected: str
+) -> None:
+    body = (
+        f"<m:groupChr><m:groupChrPr>{group_pr}</m:groupChrPr>"
+        f"{_OMML_BASE}</m:groupChr>"
+    )
+    assert _omml_latex(body) == expected
